@@ -17,16 +17,16 @@ export default function Home() {
 
       <section className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-start px-6 py-20 sm:py-28">
         <p className="mb-4 text-sm font-medium uppercase tracking-wider text-zinc-500">
-          For agency owners & B2B founders running their own sales
+          For founders & agency owners closing their own deals
         </p>
         <h1 className="text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
-          Get the call breakdown your sales coach would give you —
-          <span className="text-zinc-500"> in 30 seconds.</span>
+          Find the moment your last sales call
+          <span className="text-zinc-500"> went sideways.</span>
         </h1>
         <p className="mt-6 text-lg leading-relaxed text-zinc-600">
-          Paste a sales call transcript. Get an opinionated, timestamped breakdown of
-          what worked, what missed, and exactly what to fix on the next call. No
-          generic advice. No fluff.
+          Paste the transcript. In 30 seconds, get a phase-by-phase breakdown with
+          the exact quotes that cost you the deal — and the specific moves to try
+          on your next call.
         </p>
 
         <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:items-center">
