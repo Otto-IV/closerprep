@@ -10,7 +10,8 @@
     "test:analyze": "node --env-file=.env.local --import tsx scripts/test-analyze.ts",
     "check:quotes": "tsx scripts/check-quotes.ts",
     "check:consistency": "node --env-file=.env.local --import tsx scripts/check-consistency.ts",
-    "check:db": "node --env-file=.env.local --import tsx scripts/check-db.ts"
+    "check:db": "node --env-file=.env.local --import tsx scripts/check-db.ts",
+    "check:input": "node --env-file=.env.local --import tsx scripts/check-input.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.99.0",
