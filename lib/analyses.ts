@@ -23,20 +23,42 @@ function dimensionScores(analysis: CallAnalysis): Record<string, number> {
   return scores;
 }
 
-export async function storeAnalysis(input: {
+export type AnalysisStatus = "processing" | "done" | "error";
+
+// Inserts a placeholder row and returns its id immediately. The real analysis
+// runs off the request path and is written back via completeAnalysis/failAnalysis.
+export async function createPendingAnalysis(input: {
   email: string;
   transcript: string;
-  analysis: CallAnalysis;
-  model: string;
 }): Promise<string> {
-  const { email, transcript, analysis, model } = input;
   const { data, error } = await supabaseAdmin()
     .from("analyses")
     .insert({
-      email,
-      transcript,
+      email: input.email,
+      transcript: input.transcript,
+      analysis: {},
+      overall_grade: "",
+      status: "processing",
+    })
+    .select("id")
+    .single();
+
+  if (error) throw new Error(`Failed to create analysis: ${error.message}`);
+  return data.id as string;
+}
+
+export async function completeAnalysis(
+  id: string,
+  analysis: CallAnalysis,
+  model: string,
+): Promise<void> {
+  const { error } = await supabaseAdmin()
+    .from("analyses")
+    .update({
       analysis,
       overall_grade: analysis.overallGrade,
+      status: "done",
+      error: null,
       ...dimensionScores(analysis),
       metadata: {
         model,
@@ -44,11 +66,41 @@ export async function storeAnalysis(input: {
         sellerConfidence: analysis.speakerAttribution.confidence,
       },
     })
-    .select("id")
-    .single();
+    .eq("id", id);
 
   if (error) throw new Error(`Failed to store analysis: ${error.message}`);
-  return data.id as string;
+}
+
+export async function failAnalysis(id: string, message: string): Promise<void> {
+  const { error } = await supabaseAdmin()
+    .from("analyses")
+    .update({ status: "error", error: message })
+    .eq("id", id);
+
+  if (error) console.error(`Failed to mark analysis ${id} as errored:`, error);
+}
+
+export interface AnalysisStatusResult {
+  status: AnalysisStatus;
+  error: string | null;
+}
+
+// Lightweight status check for client polling. null = unknown/malformed id.
+export async function getAnalysisStatus(
+  id: string,
+): Promise<AnalysisStatusResult | null> {
+  const { data, error } = await supabaseAdmin()
+    .from("analyses")
+    .select("status, error")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) {
+    if (error.code === "22P02") return null; // malformed uuid
+    throw new Error(`Failed to load status: ${error.message}`);
+  }
+  if (!data) return null;
+  return { status: data.status as AnalysisStatus, error: data.error as string | null };
 }
 
 export interface StoredAnalysis {
@@ -57,20 +109,20 @@ export interface StoredAnalysis {
   analysis: CallAnalysis;
 }
 
-// Returns null when the id is unknown (or malformed) so callers can 404.
+// Returns null when the id is unknown, malformed, or not finished yet so
+// callers can 404. /a/[id] only ever renders a completed analysis.
 export async function getAnalysis(id: string): Promise<StoredAnalysis | null> {
   const { data, error } = await supabaseAdmin()
     .from("analyses")
-    .select("id, created_at, analysis")
+    .select("id, created_at, analysis, status")
     .eq("id", id)
     .maybeSingle();
 
   if (error) {
-    // A malformed uuid is a 404, not a 500.
-    if (error.code === "22P02") return null;
+    if (error.code === "22P02") return null; // malformed uuid
     throw new Error(`Failed to load analysis: ${error.message}`);
   }
-  if (!data) return null;
+  if (!data || data.status !== "done") return null;
   return {
     id: data.id as string,
     createdAt: data.created_at as string,

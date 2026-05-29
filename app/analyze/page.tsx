@@ -36,12 +36,34 @@ export default function AnalyzePage() {
         setStatus("error");
         return;
       }
-      // Keep the button disabled through navigation to the permalink.
-      router.push(`/a/${data.id}`);
+      // The analysis runs in the background; poll until it is done, then go to
+      // the permalink. Keep the button disabled (status stays "submitting").
+      await pollUntilDone(data.id);
     } catch {
       setErrorMsg("Network error — please try again.");
       setStatus("error");
     }
+  }
+
+  async function pollUntilDone(id: string) {
+    const deadline = Date.now() + 5 * 60 * 1000; // 5 min ceiling
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 3000));
+      const res = await fetch(`/api/analyze/${id}`, { cache: "no-store" });
+      if (!res.ok) continue; // transient; keep polling
+      const { status: jobStatus, error } = await res.json();
+      if (jobStatus === "done") {
+        router.push(`/a/${id}`);
+        return;
+      }
+      if (jobStatus === "error") {
+        setErrorMsg(error ?? "Analysis failed. Please try again.");
+        setStatus("error");
+        return;
+      }
+    }
+    setErrorMsg("This is taking longer than expected. Please try again.");
+    setStatus("error");
   }
 
   return (

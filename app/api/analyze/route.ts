@@ -1,10 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
+import { after } from "next/server";
 import { analyzeTranscript, MODEL } from "@/lib/analyze";
-import { storeAnalysis } from "@/lib/analyses";
+import {
+  createPendingAnalysis,
+  completeAnalysis,
+  failAnalysis,
+} from "@/lib/analyses";
 
 export const runtime = "nodejs";
-// Analysis runs ~60-95s. This is fine on the local dev server. On Vercel the
-// function ceiling will bite — Day 3 needs an async/polling architecture.
+// The analysis (~60-150s) runs in after(), off the request path. A long
+// synchronous response is severed by Vercel's edge before maxDuration is hit;
+// after() lets the work run up to maxDuration on Fluid Compute while the client
+// polls for status. maxDuration governs the background work here, not the response.
 export const maxDuration = 300;
 
 export async function POST(req: NextRequest) {
@@ -33,15 +40,26 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  let id: string;
   try {
-    const { analysis } = await analyzeTranscript(transcript);
-    const id = await storeAnalysis({ email, transcript, analysis, model: MODEL });
-    return NextResponse.json({ id });
+    id = await createPendingAnalysis({ email, transcript });
   } catch (err) {
-    console.error("Analysis failed:", err);
+    console.error("Failed to create analysis row:", err);
     return NextResponse.json(
-      { error: "Analysis failed. Please try again." },
+      { error: "Could not start the analysis. Please try again." },
       { status: 500 },
     );
   }
+
+  after(async () => {
+    try {
+      const { analysis } = await analyzeTranscript(transcript);
+      await completeAnalysis(id, analysis, MODEL);
+    } catch (err) {
+      console.error(`Analysis ${id} failed:`, err);
+      await failAnalysis(id, "Analysis failed. Please try again.");
+    }
+  });
+
+  return NextResponse.json({ id }, { status: 202 });
 }

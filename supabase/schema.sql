@@ -12,6 +12,12 @@ create table if not exists public.analyses (
   analysis    jsonb not null,
   overall_grade text not null,
 
+  -- Async job lifecycle: 'processing' -> 'done' | 'error'. The analysis runs
+  -- off the request path (Next after()), because a long synchronous response
+  -- is severed by Vercel's edge before maxDuration is reached.
+  status      text not null default 'processing',
+  error       text,
+
   -- Numeric dimension scores (needs_work=1, adequate=2, strong=3) for the
   -- future cross-call analytics dashboard. Discrete columns so trends are
   -- plain SQL (avg per dimension over time), not jsonb digging.
