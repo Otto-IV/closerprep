@@ -64,7 +64,11 @@ function thinkingConfig() {
 }
 
 export async function analyzeTranscript(transcript: string): Promise<AnalyzeResult> {
-  const effort = process.env.ANALYZE_EFFORT;
+  const effort = process.env.ANALYZE_EFFORT as
+    | "low"
+    | "medium"
+    | "high"
+    | undefined;
   const outputConfig = {
     format: { type: "json_schema" as const, schema: ANALYSIS_JSON_SCHEMA },
     ...(effort ? { effort } : {}),

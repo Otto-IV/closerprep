@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { analyzeTranscript } from "@/lib/analyze";
+import { analyzeTranscript, MODEL } from "@/lib/analyze";
+import { storeAnalysis } from "@/lib/analyses";
 
 export const runtime = "nodejs";
 // Analysis runs ~60-95s. This is fine on the local dev server. On Vercel the
@@ -34,8 +35,8 @@ export async function POST(req: NextRequest) {
 
   try {
     const { analysis } = await analyzeTranscript(transcript);
-    // Storage (tie analysis to email, Supabase) lands Day 3.
-    return NextResponse.json({ analysis });
+    const id = await storeAnalysis({ email, transcript, analysis, model: MODEL });
+    return NextResponse.json({ id });
   } catch (err) {
     console.error("Analysis failed:", err);
     return NextResponse.json(
