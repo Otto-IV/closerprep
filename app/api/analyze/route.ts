@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { after } from "next/server";
 import { analyzeTranscript, classifyTranscript, MODEL } from "@/lib/analyze";
 import {
+  countAnalysesForEmail,
   createPendingAnalysis,
   completeAnalysis,
   failAnalysis,
@@ -12,6 +13,7 @@ export const runtime = "nodejs";
 // Generous ceiling: a long call is ~60-80k chars. Above this is almost
 // certainly a paste error or abuse — reject before spending tokens.
 const MAX_TRANSCRIPT_CHARS = 100_000;
+const FREE_ANALYSES_PER_EMAIL = 3;
 // The analysis (~60-150s) runs in after(), off the request path. A long
 // synchronous response is severed by Vercel's edge before maxDuration is hit;
 // after() lets the work run up to maxDuration on Fluid Compute while the client
@@ -33,13 +35,13 @@ export async function POST(req: NextRequest) {
 
   if (typeof transcript !== "string" || transcript.trim().length < 200) {
     return NextResponse.json(
-      { error: "Transcript is too short — paste the full call." },
+      { error: "Transcript is too short. Paste the full call." },
       { status: 400 },
     );
   }
   if (transcript.length > MAX_TRANSCRIPT_CHARS) {
     return NextResponse.json(
-      { error: "Transcript is too long — please paste a single call (up to ~100,000 characters)." },
+      { error: "Transcript is too long. Please paste a single call (up to ~100,000 characters)." },
       { status: 400 },
     );
   }
@@ -48,6 +50,24 @@ export async function POST(req: NextRequest) {
       { error: "A valid email is required." },
       { status: 400 },
     );
+  }
+
+  // Free-tier cap: 3 analyses per email (counts done + in-flight). Check
+  // before the classifier so a known-capped email never spends a Haiku call.
+  // Fails open: a count error shouldn't block a real user from being analyzed.
+  try {
+    const used = await countAnalysesForEmail(email);
+    if (used >= FREE_ANALYSES_PER_EMAIL) {
+      return NextResponse.json(
+        {
+          error:
+            "You've used your 3 free analyses on this email. Paid access is coming soon. Email roman@closerprep.com for early access.",
+        },
+        { status: 429 },
+      );
+    }
+  } catch (err) {
+    console.error("Free-tier cap check failed, proceeding:", err);
   }
 
   // Gate non-sales-call input before spending a full analysis on it. Fail open:

@@ -1,6 +1,29 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-manrope);
+  --font-mono: var(--font-plex-mono);
+
+  --color-page: #f8f9fb;
+  --color-surface: #ffffff;
+  --color-ink: #0a0c13;
+  --color-ink-soft: #2a2f3d;
+  --color-muted: #5a6478;
+  --color-muted-soft: #8c93a4;
+  --color-rule: #e6e9f0;
+  --color-rule-strong: #cdd2dd;
+
+  --color-accent: #1f44ff;
+  --color-accent-hover: #1a3ae0;
+  --color-accent-soft: #e8edff;
+
+  --color-strong: #0f7a4a;
+  --color-strong-soft: #e1f4ea;
+  --color-warn: #b8551a;
+  --color-warn-soft: #fbeede;
+}
+
+html,
+body {
+  font-feature-settings: "ss01", "cv11";
 }

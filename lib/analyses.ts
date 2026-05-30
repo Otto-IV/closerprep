@@ -25,6 +25,24 @@ function dimensionScores(analysis: CallAnalysis): Record<string, number> {
 
 export type AnalysisStatus = "processing" | "done" | "error";
 
+// Stored lowercased/trimmed so the cap counts "Roman@..." and "roman@..." the same.
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+// Counts analyses that "spend" a free slot: completed reports + jobs still
+// in-flight. Errored jobs don't count, so a flaky run isn't held against the user.
+export async function countAnalysesForEmail(email: string): Promise<number> {
+  const { count, error } = await supabaseAdmin()
+    .from("analyses")
+    .select("id", { head: true, count: "exact" })
+    .eq("email", normalizeEmail(email))
+    .in("status", ["done", "processing"]);
+
+  if (error) throw new Error(`Failed to count analyses: ${error.message}`);
+  return count ?? 0;
+}
+
 // Inserts a placeholder row and returns its id immediately. The real analysis
 // runs off the request path and is written back via completeAnalysis/failAnalysis.
 export async function createPendingAnalysis(input: {
@@ -34,7 +52,7 @@ export async function createPendingAnalysis(input: {
   const { data, error } = await supabaseAdmin()
     .from("analyses")
     .insert({
-      email: input.email,
+      email: normalizeEmail(input.email),
       transcript: input.transcript,
       analysis: {},
       overall_grade: "",
@@ -107,6 +125,7 @@ export interface StoredAnalysis {
   id: string;
   createdAt: string;
   analysis: CallAnalysis;
+  transcript: string;
 }
 
 // Returns null when the id is unknown, malformed, or not finished yet so
@@ -114,7 +133,7 @@ export interface StoredAnalysis {
 export async function getAnalysis(id: string): Promise<StoredAnalysis | null> {
   const { data, error } = await supabaseAdmin()
     .from("analyses")
-    .select("id, created_at, analysis, status")
+    .select("id, created_at, analysis, transcript, status")
     .eq("id", id)
     .maybeSingle();
 
@@ -127,5 +146,6 @@ export async function getAnalysis(id: string): Promise<StoredAnalysis | null> {
     id: data.id as string,
     createdAt: data.created_at as string,
     analysis: data.analysis as CallAnalysis,
+    transcript: data.transcript as string,
   };
 }

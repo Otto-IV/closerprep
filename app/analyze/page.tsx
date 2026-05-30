@@ -40,7 +40,7 @@ export default function AnalyzePage() {
       // the permalink. Keep the button disabled (status stays "submitting").
       await pollUntilDone(data.id);
     } catch {
-      setErrorMsg("Network error — please try again.");
+      setErrorMsg("Network error. Please try again.");
       setStatus("error");
     }
   }
@@ -68,34 +68,44 @@ export default function AnalyzePage() {
 
   return (
     <main className="flex flex-1 flex-col">
-      <header className="border-b border-zinc-200">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-5">
-          <Link href="/" className="text-lg font-semibold tracking-tight">
-            CloserPrep
+      <header className="border-b border-rule">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
+          <Link
+            href="/"
+            className="text-[16px] font-semibold tracking-[-0.01em] text-ink"
+          >
+            closerprep<span className="text-accent">.</span>
           </Link>
+          <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted">
+            New analysis
+          </span>
         </div>
       </header>
 
-      <section className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-6 py-12">
-        <h1 className="text-3xl font-semibold tracking-tight">
-          Analyze a sales call
+      <section className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-6 py-16 sm:py-24">
+        <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted">
+          Analyze a call
+        </p>
+        <h1 className="mt-6 text-[36px] font-semibold leading-[1.05] tracking-[-0.025em] text-ink sm:text-[48px] sm:leading-[1.02]">
+          Paste your transcript. We do the rest.
         </h1>
-        <p className="mt-3 text-zinc-600">
-          Paste your transcript below. You&apos;ll get a structured breakdown in
-          about a minute.
+        <p className="mt-6 max-w-[34rem] text-[16px] leading-[1.65] text-ink-soft sm:text-[17px]">
+          Plain text, VTT, or SRT all work. You'll get a graded breakdown back
+          in about 90 seconds.
         </p>
 
         {status === "error" ? (
-          <div className="mt-6 rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-            {errorMsg}
+          <div className="mt-10 flex gap-3 rounded-lg border border-warn/30 bg-warn-soft px-4 py-3 text-[14px] leading-[1.55] text-ink">
+            <span className="mt-0.5 inline-block h-4 w-1 shrink-0 rounded-sm bg-warn" />
+            <span>{errorMsg}</span>
           </div>
         ) : null}
 
-        <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-6">
+        <form onSubmit={handleSubmit} className="mt-10 flex flex-col gap-8">
           <Field
             label="Your email"
             htmlFor="email"
-            hint="We&apos;ll save your report here so you can come back to it."
+            hint="We save your report to this email so you can come back to it. Your first 3 calls are free."
           >
             <input
               id="email"
@@ -104,16 +114,16 @@ export default function AnalyzePage() {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@yourcompany.com"
+              placeholder="you@example.com"
               disabled={status === "submitting"}
-              className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2.5 text-base shadow-sm outline-none transition focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10 disabled:bg-zinc-50 disabled:text-zinc-500"
+              className="w-full rounded-lg border border-rule-strong bg-surface px-4 py-3 text-[16px] outline-none transition placeholder:text-muted-soft focus:border-accent focus:ring-2 focus:ring-accent/15 disabled:bg-page disabled:text-muted"
             />
           </Field>
 
           <Field
             label="Transcript"
             htmlFor="transcript"
-            hint="Plain text, VTT, or SRT. Most transcripts are 5k–30k characters."
+            hint="Most transcripts are 5,000 to 30,000 characters. Paste the whole call."
           >
             <textarea
               id="transcript"
@@ -123,35 +133,54 @@ export default function AnalyzePage() {
               onChange={(e) => setTranscript(e.target.value)}
               placeholder="Paste your full sales call transcript here..."
               disabled={status === "submitting"}
-              className="w-full resize-y rounded-md border border-zinc-300 bg-white px-3 py-2.5 font-mono text-sm leading-relaxed shadow-sm outline-none transition focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10 disabled:bg-zinc-50 disabled:text-zinc-500"
+              className="w-full resize-y rounded-lg border border-rule-strong bg-surface px-4 py-3 font-mono text-[13px] leading-[1.65] outline-none transition placeholder:text-muted-soft focus:border-accent focus:ring-2 focus:ring-accent/15 disabled:bg-page disabled:text-muted"
             />
-            <div className="mt-1.5 flex justify-between text-xs text-zinc-500">
+            <div className="mt-2 flex justify-between font-mono text-[11px] uppercase tracking-[0.18em] tabular-nums text-muted">
               <span>
                 {transcriptChars < 200 && transcriptChars > 0
-                  ? "Need a bit more — at least a few hundred characters."
-                  : null}
+                  ? "A bit more. At least a few hundred characters."
+                  : transcriptChars === 0
+                  ? ""
+                  : "Looks good"}
               </span>
               <span>{transcriptChars.toLocaleString()} chars</span>
             </div>
           </Field>
 
-          <div className="flex items-center gap-4">
+          <div className="mt-2 flex flex-col items-start gap-5 sm:flex-row sm:items-center sm:gap-7">
             <button
               type="submit"
               disabled={!canSubmit}
-              className="inline-flex items-center justify-center rounded-md bg-zinc-900 px-6 py-3 text-base font-medium text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:bg-zinc-300"
+              className="group inline-flex items-center gap-2.5 rounded-full bg-accent px-7 py-3.5 text-[15px] font-semibold text-white shadow-[0_1px_0_rgba(255,255,255,0.2)_inset,0_8px_24px_-12px_rgba(31,68,255,0.55)] transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-rule-strong disabled:text-muted disabled:shadow-none"
             >
-              {status === "submitting" ? "Analyzing your call…" : "Analyze"}
+              {status === "submitting" ? "Analyzing your call…" : "Analyze the call"}
+              {status === "submitting" ? null : (
+                <span className="transition group-hover:translate-x-0.5">→</span>
+              )}
             </button>
             {status === "submitting" ? (
-              <span className="text-sm text-zinc-500">
-                Reading your transcript and writing the breakdown — this takes
-                about a minute.
-              </span>
+              <p className="font-mono text-[12px] uppercase tracking-[0.18em] text-muted">
+                Reading your transcript
+                <span className="ml-1 inline-block animate-pulse">…</span>
+                <span className="mx-2 text-rule-strong">·</span>
+                About 90 seconds
+              </p>
             ) : null}
           </div>
         </form>
       </section>
+
+      <footer className="border-t border-rule">
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-3 px-6 py-7 font-mono text-[11px] uppercase tracking-[0.2em] text-muted sm:flex-row sm:items-center">
+          <span>© {new Date().getFullYear()} CloserPrep</span>
+          <a
+            href="mailto:roman@closerprep.com"
+            className="transition hover:text-ink"
+          >
+            roman@closerprep.com
+          </a>
+        </div>
+      </footer>
     </main>
   );
 }
@@ -169,11 +198,16 @@ function Field({
 }) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="block text-sm font-medium text-zinc-900">
+      <label
+        htmlFor={htmlFor}
+        className="block font-mono text-[11px] uppercase tracking-[0.2em] text-muted"
+      >
         {label}
       </label>
-      {hint ? <p className="mt-1 text-xs text-zinc-500">{hint}</p> : null}
-      <div className="mt-2">{children}</div>
+      <div className="mt-3">{children}</div>
+      {hint ? (
+        <p className="mt-2 text-[13px] leading-[1.55] text-muted">{hint}</p>
+      ) : null}
     </div>
   );
 }

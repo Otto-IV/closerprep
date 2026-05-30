@@ -14,9 +14,9 @@ export type DimensionKey = (typeof DIMENSIONS)[number];
 
 export const DIMENSION_LABELS: Record<DimensionKey, string> = {
   discovery_depth: "Discovery depth",
-  pitch_problem_alignment: "Pitch–problem alignment",
+  pitch_problem_alignment: "Pitch / problem alignment",
   objection_handling: "Objection handling",
-  talk_listen_ratio: "Talk/listen ratio & pacing",
+  talk_listen_ratio: "Talk / listen balance",
   commitment_next_steps: "Commitment & next steps",
   prospect_engagement: "Prospect engagement",
 };
