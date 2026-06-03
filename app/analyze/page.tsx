@@ -123,7 +123,7 @@ export default function AnalyzePage() {
           <Field
             label="Transcript"
             htmlFor="transcript"
-            hint="Most transcripts are 5,000 to 30,000 characters. Paste the whole call."
+            hint="Paste the whole call, start to finish."
           >
             <textarea
               id="transcript"

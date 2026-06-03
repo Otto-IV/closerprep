@@ -56,7 +56,7 @@ export default function Home() {
       <section className="mx-auto w-full max-w-6xl px-6 py-20 sm:py-24">
         <div className="max-w-[40rem]">
           <h2 className="text-[34px] font-semibold leading-[1.08] tracking-[-0.02em] text-ink sm:text-[46px] sm:leading-[1.05]">
-            Six dimensions. The ones that actually decide the deal.
+            Six dimensions. The ones that decide the deal.
           </h2>
           <p className="mt-6 max-w-[36rem] text-[16px] leading-[1.65] text-muted">
             Each one gets a score, quotes from your call as evidence, and
@@ -340,7 +340,7 @@ function SampleReport() {
                   <span className="text-[15px] font-medium text-ink">{d.label}</span>
                 </div>
                 <span
-                  className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.18em] ${RATING_CHIP[d.rating]}`}
+                  className={`shrink-0 self-center whitespace-nowrap rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.18em] ${RATING_CHIP[d.rating]}`}
                 >
                   {RATING_LABEL[d.rating]}
                 </span>
