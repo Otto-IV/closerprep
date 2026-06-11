@@ -7,6 +7,8 @@ import {
   completeAnalysis,
   failAnalysis,
 } from "@/lib/analyses";
+import { createClient as createServerSupabaseClient } from "@/lib/supabase/server";
+import { isEntitled } from "@/lib/subscriptions";
 
 export const runtime = "nodejs";
 
@@ -52,22 +54,40 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Paid users (authenticated + active subscription) skip the free cap entirely.
+  // Entitlement is checked on the *session* email, not the form email, so it
+  // can't be unlocked by typing someone else's address.
+  let paid = false;
+  try {
+    const supabase = await createServerSupabaseClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (user?.email && (await isEntitled(user.email))) {
+      paid = true;
+    }
+  } catch (err) {
+    console.error("Paid-status check failed, treating as free:", err);
+  }
+
   // Free-tier cap: 3 analyses per email (counts done + in-flight). Check
   // before the classifier so a known-capped email never spends a Haiku call.
   // Fails open: a count error shouldn't block a real user from being analyzed.
-  try {
-    const used = await countAnalysesForEmail(email);
-    if (used >= FREE_ANALYSES_PER_EMAIL) {
-      return NextResponse.json(
-        {
-          error:
-            "You've used your 3 free analyses on this email. Paid access is coming soon. Email roman@closerprep.com for early access.",
-        },
-        { status: 429 },
-      );
+  if (!paid) {
+    try {
+      const used = await countAnalysesForEmail(email);
+      if (used >= FREE_ANALYSES_PER_EMAIL) {
+        return NextResponse.json(
+          {
+            error:
+              "You've used your 3 free analyses on this email. Upgrade for unlimited at /pricing.",
+          },
+          { status: 429 },
+        );
+      }
+    } catch (err) {
+      console.error("Free-tier cap check failed, proceeding:", err);
     }
-  } catch (err) {
-    console.error("Free-tier cap check failed, proceeding:", err);
   }
 
   // Gate non-sales-call input before spending a full analysis on it. Fail open:

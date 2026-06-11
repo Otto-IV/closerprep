@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 
 type Status = "idle" | "submitting" | "error";
 
@@ -12,6 +13,27 @@ export default function AnalyzePage() {
   const [transcript, setTranscript] = useState("");
   const [status, setStatus] = useState<Status>("idle");
   const [errorMsg, setErrorMsg] = useState("");
+  const [sessionEmail, setSessionEmail] = useState<string | null>(null);
+
+  // Prefill and lock the email for signed-in users so they don't retype it, and
+  // so the analysis email always matches their authenticated (paid) email.
+  useEffect(() => {
+    const supabase = createClient();
+    supabase.auth.getUser().then(({ data }) => {
+      const e = data.user?.email;
+      if (e) {
+        setSessionEmail(e);
+        setEmail(e);
+      }
+    });
+  }, []);
+
+  async function signOut() {
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    setSessionEmail(null);
+    setEmail("");
+  }
 
   const transcriptChars = transcript.length;
   const canSubmit =
@@ -90,7 +112,7 @@ export default function AnalyzePage() {
           Paste your transcript. We do the rest.
         </h1>
         <p className="mt-6 max-w-[34rem] text-[16px] leading-[1.65] text-ink-soft sm:text-[17px]">
-          Plain text, VTT, or SRT all work. You'll get a graded breakdown back
+          Plain text, VTT, or SRT all work. You&apos;ll get a graded breakdown back
           in about 90 seconds.
         </p>
 
@@ -102,23 +124,43 @@ export default function AnalyzePage() {
         ) : null}
 
         <form onSubmit={handleSubmit} className="mt-10 flex flex-col gap-8">
-          <Field
-            label="Your email"
-            htmlFor="email"
-            hint="We save your report to this email so you can come back to it. Your first 3 calls are free."
-          >
-            <input
-              id="email"
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              disabled={status === "submitting"}
-              className="w-full rounded-lg border border-rule-strong bg-surface px-4 py-3 text-[16px] outline-none transition placeholder:text-muted-soft focus:border-accent focus:ring-2 focus:ring-accent/15 disabled:bg-page disabled:text-muted"
-            />
-          </Field>
+          {sessionEmail ? (
+            <Field
+              label="Your email"
+              htmlFor="email"
+              hint="Reports save to your account. Sign out to use a different email."
+            >
+              <div className="flex items-center justify-between rounded-lg border border-rule-strong bg-page px-4 py-3 text-[16px] text-ink">
+                <span className="truncate">{sessionEmail}</span>
+                <button
+                  type="button"
+                  onClick={signOut}
+                  disabled={status === "submitting"}
+                  className="ml-3 shrink-0 font-mono text-[11px] uppercase tracking-[0.18em] text-muted transition hover:text-ink disabled:opacity-50"
+                >
+                  Sign out
+                </button>
+              </div>
+            </Field>
+          ) : (
+            <Field
+              label="Your email"
+              htmlFor="email"
+              hint="We save your report to this email so you can come back to it. Your first 3 calls are free."
+            >
+              <input
+                id="email"
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                disabled={status === "submitting"}
+                className="w-full rounded-lg border border-rule-strong bg-surface px-4 py-3 text-[16px] outline-none transition placeholder:text-muted-soft focus:border-accent focus:ring-2 focus:ring-accent/15 disabled:bg-page disabled:text-muted"
+              />
+            </Field>
+          )}
 
           <Field
             label="Transcript"
