@@ -13,6 +13,7 @@ export default function AnalyzePage() {
   const [transcript, setTranscript] = useState("");
   const [status, setStatus] = useState<Status>("idle");
   const [errorMsg, setErrorMsg] = useState("");
+  const [capped, setCapped] = useState(false);
   const [sessionEmail, setSessionEmail] = useState<string | null>(null);
 
   // Prefill and lock the email for signed-in users so they don't retype it, and
@@ -46,6 +47,7 @@ export default function AnalyzePage() {
     if (!canSubmit) return;
     setStatus("submitting");
     setErrorMsg("");
+    setCapped(false);
     try {
       const res = await fetch("/api/analyze", {
         method: "POST",
@@ -54,6 +56,7 @@ export default function AnalyzePage() {
       });
       const data = await res.json();
       if (!res.ok) {
+        setCapped(res.status === 429 || data.code === "cap");
         setErrorMsg(data.error ?? "Something went wrong.");
         setStatus("error");
         return;
@@ -117,9 +120,20 @@ export default function AnalyzePage() {
         </p>
 
         {status === "error" ? (
-          <div className="mt-10 flex gap-3 rounded-lg border border-warn/30 bg-warn-soft px-4 py-3 text-[14px] leading-[1.55] text-ink">
-            <span className="mt-0.5 inline-block h-4 w-1 shrink-0 rounded-sm bg-warn" />
-            <span>{errorMsg}</span>
+          <div className="mt-10 flex flex-col gap-3 rounded-lg border border-warn/30 bg-warn-soft px-4 py-3 text-[14px] leading-[1.55] text-ink">
+            <div className="flex gap-3">
+              <span className="mt-0.5 inline-block h-4 w-1 shrink-0 rounded-sm bg-warn" />
+              <span>{errorMsg}</span>
+            </div>
+            {capped ? (
+              <Link
+                href="/pricing"
+                className="group ml-4 inline-flex w-fit items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-[14px] font-semibold text-white transition hover:bg-accent-hover"
+              >
+                See pricing
+                <span className="transition group-hover:translate-x-0.5">→</span>
+              </Link>
+            ) : null}
           </div>
         ) : null}
 

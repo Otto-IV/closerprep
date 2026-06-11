@@ -80,7 +80,8 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(
           {
             error:
-              "You've used your 3 free analyses on this email. Upgrade for unlimited at /pricing.",
+              "You've used your 3 free analyses on this email. Upgrade to CloserPrep Unlimited for unlimited call breakdowns.",
+            code: "cap",
           },
           { status: 429 },
         );
