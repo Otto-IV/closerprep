@@ -1,36 +1,7 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import type Stripe from "stripe";
 import { stripe } from "@/lib/stripe";
 import { upsertSubscriber } from "@/lib/subscriptions";
-
-export const runtime = "nodejs";
-
-// Maps a Stripe subscription onto our subscriber row. Fetches the customer to
-// get the email — the stable key we gate access on.
-async function syncFromSubscription(sub: Stripe.Subscription): Promise<void> {
-  const customer = await stripe().customers.retrieve(sub.customer as string);
-  const email = "deleted" in customer ? null : (customer.email ?? null);
-  if (!email) {
-    console.error("Subscription sync: no email on customer", sub.customer);
-    return;
-  }
-
-  // current_period_end has lived at both the subscription and item level across
-  // API versions — read defensively so a version bump doesn't break the sync.
-  const periodEnd =
-    (sub as unknown as { current_period_end?: number }).current_period_end ??
-    (sub.items?.data?.[0] as unknown as { current_period_end?: number })
-      ?.current_period_end ??
-    null;
-
-  await upsertSubscriber({
-    email,
-    stripeCustomerId: sub.customer as string,
-    stripeSubscriptionId: sub.id,
-    status: sub.status,
-    currentPeriodEnd: periodEnd,
-  });
-}
 
 export async function POST(req: NextRequest) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
@@ -41,44 +12,70 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const sig = req.headers.get("stripe-signature");
-  if (!sig) {
+  const signature = req.headers.get("stripe-signature");
+  if (!signature) {
     return NextResponse.json({ error: "No signature." }, { status: 400 });
   }
 
-  const raw = await req.text();
   let event: Stripe.Event;
   try {
-    event = stripe().webhooks.constructEvent(raw, sig, secret);
+    event = stripe().webhooks.constructEvent(
+      await req.text(),
+      signature,
+      secret,
+    );
   } catch (err) {
-    console.error("Webhook signature verification failed:", err);
+    console.error("Webhook signature check failed:", err);
     return NextResponse.json({ error: "Invalid signature." }, { status: 400 });
   }
 
   try {
-    switch (event.type) {
-      case "checkout.session.completed": {
-        const session = event.data.object as Stripe.Checkout.Session;
-        if (session.subscription) {
-          const sub = await stripe().subscriptions.retrieve(
-            session.subscription as string,
-          );
-          await syncFromSubscription(sub);
-        }
-        break;
-      }
-      case "customer.subscription.created":
-      case "customer.subscription.updated":
-      case "customer.subscription.deleted":
-        await syncFromSubscription(event.data.object as Stripe.Subscription);
-        break;
-      default:
-        break;
-    }
+    const subscriptionId = subscriptionIdFrom(event);
+    if (subscriptionId) await syncSubscription(subscriptionId);
   } catch (err) {
-    console.error(`Webhook handler error for ${event.type}:`, err);
+    // Stripe retries when it gets an error status.
+    console.error(`Webhook handler failed for ${event.type}:`, err);
     return NextResponse.json({ error: "Handler error." }, { status: 500 });
   }
 
   return NextResponse.json({ received: true });
+}
+
+function subscriptionIdFrom(event: Stripe.Event): string | null {
+  switch (event.type) {
+    case "checkout.session.completed": {
+      const { subscription } = event.data.object;
+      return typeof subscription === "string"
+        ? subscription
+        : (subscription?.id ?? null);
+    }
+    case "customer.subscription.created":
+    case "customer.subscription.updated":
+    case "customer.subscription.deleted":
+      return event.data.object.id;
+    default:
+      return null;
+  }
+}
+
+// Stripe doesn't guarantee that events arrive in order. So this loads the
+// subscription as it is now, and ignores the copy inside the event.
+async function syncSubscription(subscriptionId: string): Promise<void> {
+  const subscription = await stripe().subscriptions.retrieve(subscriptionId, {
+    expand: ["customer"],
+  });
+  const customer = subscription.customer as
+    Stripe.Customer | Stripe.DeletedCustomer;
+  if (customer.deleted || !customer.email) {
+    console.error(`Subscription ${subscriptionId} has no customer email.`);
+    return;
+  }
+
+  await upsertSubscriber({
+    email: customer.email,
+    stripeCustomerId: customer.id,
+    stripeSubscriptionId: subscription.id,
+    status: subscription.status,
+    currentPeriodEnd: subscription.items.data[0]?.current_period_end ?? null,
+  });
 }
