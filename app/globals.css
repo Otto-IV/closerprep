@@ -27,3 +27,11 @@ html,
 body {
   font-feature-settings: "ss01", "cv11";
 }
+
+/* Small uppercase labels. */
+@utility eyebrow {
+  font-family: var(--font-plex-mono), monospace;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
