@@ -1,5 +1,5 @@
-// Prompt-QA check: verify every quoted snippet in an analysis actually appears
-// in the source transcript (catches hallucinated quotes — the #1 credibility risk).
+// Looks up every quote from the saved reports in its transcript, to catch quotes
+// that the model made up or reworded. Run test:analyze first.
 //   npm run check:quotes
 import { readFileSync, readdirSync } from "node:fs";
 import { join, dirname, basename } from "node:path";
@@ -10,18 +10,16 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = join(root, "test-output");
 const transcriptsDir = join(root, "test-transcripts");
 
-// Normalize for fuzzy substring matching: lowercase, smart quotes → plain,
-// collapse whitespace. The model may re-case or re-punctuate lightly.
+// Ignores differences in case, spacing and quotation marks.
 function norm(s: string): string {
   return s
     .toLowerCase()
-    .replace(/['"`‘’“”]/g, "") // drop all quote chars — quoting a quote shouldn't flag
+    .replace(/['"`‘’“”]/g, "")
     .replace(/\s+/g, " ")
     .trim();
 }
 
-// A quote may stitch non-adjacent fragments with "..." / "…". Check each
-// fragment of meaningful length independently.
+// A quote can skip words with "...", so each part is looked up on its own.
 function fragments(quote: string): string[] {
   return quote
     .split(/\.{3,}|…/)
@@ -31,7 +29,8 @@ function fragments(quote: string): string[] {
 
 function collectQuotes(a: CallAnalysis): string[] {
   const out: string[] = [];
-  for (const p of a.phases) for (const m of p.flaggedMoments) if (m.quote) out.push(m.quote);
+  for (const p of a.phases)
+    for (const m of p.flaggedMoments) if (m.quote) out.push(m.quote);
   return out;
 }
 
@@ -39,7 +38,9 @@ let totalQuotes = 0;
 let totalMisses = 0;
 
 for (const file of readdirSync(outDir).filter((f) => f.endsWith(".json"))) {
-  const analysis = JSON.parse(readFileSync(join(outDir, file), "utf8")) as CallAnalysis;
+  const analysis = JSON.parse(
+    readFileSync(join(outDir, file), "utf8"),
+  ) as CallAnalysis;
   const transcriptPath = join(transcriptsDir, basename(file, ".json") + ".txt");
   let transcript: string;
   try {
@@ -61,7 +62,9 @@ for (const file of readdirSync(outDir).filter((f) => f.endsWith(".json"))) {
   totalQuotes += quotes.length;
   totalMisses += misses.length;
   const status = misses.length === 0 ? "OK" : `${misses.length} SUSPECT`;
-  console.log(`\n${basename(file, ".json")} — ${quotes.length} quotes, ${status}`);
+  console.log(
+    `\n${basename(file, ".json")} — ${quotes.length} quotes, ${status}`,
+  );
   for (const m of misses) {
     const badFrags = fragments(m).filter((f) => !transcript.includes(f));
     console.log(`  ✗ "${m}"`);

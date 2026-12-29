@@ -1,11 +1,10 @@
-// Prompt-QA check: run the same transcript N times and compare grade + the six
-// dimension ratings. Surfaces grading instability (a prospect running the same
-// call twice and getting different grades is a trust hit).
+// Grades the same transcript several times and compares the grade and the six
+// ratings. The same call should get the same grade every time.
 //   npm run check:consistency -- <filter> [runs]
 import { readFileSync, readdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { analyzeTranscript, MODEL } from "../lib/analyze";
+import { ANALYZE_MODEL, analyzeTranscript } from "../lib/analyze";
 import { DIMENSIONS, type CallAnalysis } from "../lib/analysis";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -28,13 +27,21 @@ function ratingsLine(a: CallAnalysis): string {
   return DIMENSIONS.map((k) => {
     const d = a.dimensions.find((x) => x.dimension === k);
     const r = d?.rating ?? "?";
-    return r === "strong" ? "S" : r === "adequate" ? "A" : r === "needs_work" ? "N" : "?";
+    return r === "strong"
+      ? "S"
+      : r === "adequate"
+        ? "A"
+        : r === "needs_work"
+          ? "N"
+          : "?";
   }).join(" ");
 }
 
 async function main() {
-  console.log(`Model: ${MODEL}\nFile: ${file}\nRuns: ${runs}`);
-  console.log(`Dimensions order: ${DIMENSIONS.map((d) => d[0].toUpperCase()).join(" ")}  (S=strong A=adequate N=needs_work)\n`);
+  console.log(`Model: ${ANALYZE_MODEL}\nFile: ${file}\nRuns: ${runs}`);
+  console.log(
+    `Dimensions order: ${DIMENSIONS.map((d) => d[0].toUpperCase()).join(" ")}  (S=strong A=adequate N=needs_work)\n`,
+  );
 
   const grades: string[] = [];
   const ratingLines: string[] = [];
@@ -45,13 +52,19 @@ async function main() {
     grades.push(analysis.overallGrade);
     const line = ratingsLine(analysis);
     ratingLines.push(line);
-    console.log(`run ${i}: grade ${analysis.overallGrade.padEnd(2)}  dims [${line}]  (${secs}s)`);
+    console.log(
+      `run ${i}: grade ${analysis.overallGrade.padEnd(2)}  dims [${line}]  (${secs}s)`,
+    );
   }
 
   const uniqueGrades = [...new Set(grades)];
   const uniqueRatings = [...new Set(ratingLines)];
-  console.log(`\nGrade spread: ${grades.join(", ")}  → ${uniqueGrades.length === 1 ? "STABLE" : `${uniqueGrades.length} distinct`}`);
-  console.log(`Dimension spread: ${uniqueRatings.length === 1 ? "STABLE" : `${uniqueRatings.length} distinct rating sets`}`);
+  console.log(
+    `\nGrade spread: ${grades.join(", ")}  → ${uniqueGrades.length === 1 ? "STABLE" : `${uniqueGrades.length} distinct`}`,
+  );
+  console.log(
+    `Dimension spread: ${uniqueRatings.length === 1 ? "STABLE" : `${uniqueRatings.length} distinct rating sets`}`,
+  );
 }
 
 main();

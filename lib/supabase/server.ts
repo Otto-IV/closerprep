@@ -1,11 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
-// Request-scoped Supabase client for reading the authenticated user
-// (auth.getUser()) in Server Components, route handlers, and server actions.
-// The setAll try/catch swallows the "can't set cookies from a Server Component"
-// case — middleware (lib/supabase/middleware.ts) is what actually refreshes the
-// session cookie on each request.
+// For reading the signed-in user in server code.
 export async function createClient() {
   const cookieStore = await cookies();
 
@@ -23,7 +19,8 @@ export async function createClient() {
               cookieStore.set(name, value, options),
             );
           } catch {
-            // Called from a Server Component; ignore — middleware refreshes.
+            // Server Components can't set cookies. proxy.ts refreshes the
+            // session on every request, so nothing is lost here.
           }
         },
       },

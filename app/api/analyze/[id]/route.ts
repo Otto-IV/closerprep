@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAnalysisStatus } from "@/lib/analyses";
 
-export const runtime = "nodejs";
-
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ id: string }> },

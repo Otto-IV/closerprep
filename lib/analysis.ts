@@ -1,5 +1,5 @@
-// Shape of a Call Analysis. Stored as-is from day one (plan §2 / §3 Option B)
-// so the cross-call analytics dashboard can be built later without re-running calls.
+// The shape of a call analysis. Claude returns it as JSON, Postgres stores it
+// unchanged and the report page renders it.
 
 export const DIMENSIONS = [
   "discovery_depth",
@@ -23,7 +23,7 @@ export const DIMENSION_LABELS: Record<DimensionKey, string> = {
 
 export type Rating = "strong" | "adequate" | "needs_work";
 
-// Numeric mapping for cross-call trend tracking (not shown to the user directly).
+// Stored next to the analysis, so SQL can compare scores across calls.
 export const RATING_SCORE: Record<Rating, number> = {
   strong: 3,
   adequate: 2,
@@ -31,10 +31,18 @@ export const RATING_SCORE: Record<Rating, number> = {
 };
 
 export const GRADES = [
-  "A+", "A", "A-",
-  "B+", "B", "B-",
-  "C+", "C", "C-",
-  "D+", "D", "D-",
+  "A+",
+  "A",
+  "A-",
+  "B+",
+  "B",
+  "B-",
+  "C+",
+  "C",
+  "C-",
+  "D+",
+  "D",
+  "D-",
   "F",
 ] as const;
 
@@ -68,8 +76,7 @@ export interface ActionableFeedback {
 }
 
 export interface SpeakerAttribution {
-  // How the seller appears in the transcript, e.g. "Speaker 1", "Alex",
-  // or "unlabeled — opens the call" when there are no labels.
+  // How the seller appears in the transcript, such as "Speaker 1" or "Alex".
   sellerLabel: string;
   confidence: "high" | "medium" | "low";
   reasoning: string;
@@ -85,10 +92,8 @@ export interface CallAnalysis {
   actionableFeedback: ActionableFeedback[];
 }
 
-// JSON Schema for the structured-outputs constraint (output_config.format).
-// Every object sets additionalProperties:false and lists all properties as
-// required — the structured-outputs contract. Optional values are modeled as
-// empty strings, not missing keys.
+// The same shape as JSON Schema, for Claude's structured outputs. They need
+// every property to be required, so optional values are empty strings.
 export const ANALYSIS_JSON_SCHEMA = {
   type: "object",
   additionalProperties: false,
@@ -104,7 +109,8 @@ export const ANALYSIS_JSON_SCHEMA = {
   properties: {
     callSummary: {
       type: "string",
-      description: "2-4 sentence overview of how the call went and where it landed.",
+      description:
+        "2-4 sentence overview of how the call went and where it landed.",
     },
     speakerAttribution: {
       type: "object",
@@ -130,7 +136,13 @@ export const ANALYSIS_JSON_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["name", "startTimestamp", "endTimestamp", "summary", "flaggedMoments"],
+        required: [
+          "name",
+          "startTimestamp",
+          "endTimestamp",
+          "summary",
+          "flaggedMoments",
+        ],
         properties: {
           name: { type: "string" },
           startTimestamp: { type: "string" },
@@ -165,10 +177,14 @@ export const ANALYSIS_JSON_SCHEMA = {
         required: ["dimension", "rating", "evidence"],
         properties: {
           dimension: { type: "string", enum: [...DIMENSIONS] },
-          rating: { type: "string", enum: ["strong", "adequate", "needs_work"] },
+          rating: {
+            type: "string",
+            enum: ["strong", "adequate", "needs_work"],
+          },
           evidence: {
             type: "string",
-            description: "1-2 sentences citing specific evidence from the transcript.",
+            description:
+              "1-2 sentences citing specific evidence from the transcript.",
           },
         },
       },

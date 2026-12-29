@@ -1,9 +1,8 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-// Server-only admin client (service-role key bypasses RLS). Never import this
-// into client components — the key must never reach the browser. Lazily built
-// so a missing env var fails at request time with a clear message, not at
-// module load / build time.
+// The service-role key bypasses row-level security, so only server code may
+// import this file. Created on first use, so a missing key fails with a clear
+// message when a request needs it, not during the build.
 let cached: SupabaseClient | null = null;
 
 export function supabaseAdmin(): SupabaseClient {

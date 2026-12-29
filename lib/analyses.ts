@@ -1,9 +1,5 @@
-import { supabaseAdmin } from "./supabase";
-import {
-  RATING_SCORE,
-  type CallAnalysis,
-  type DimensionKey,
-} from "./analysis";
+import { supabaseAdmin } from "./supabase/admin";
+import { RATING_SCORE, type CallAnalysis, type DimensionKey } from "./analysis";
 
 const SCORE_COLUMN: Record<DimensionKey, string> = {
   discovery_depth: "score_discovery_depth",
@@ -25,13 +21,12 @@ function dimensionScores(analysis: CallAnalysis): Record<string, number> {
 
 export type AnalysisStatus = "processing" | "done" | "error";
 
-// Stored lowercased/trimmed so the cap counts "Roman@..." and "roman@..." the same.
+// "Alex@..." and "alex@..." count as the same person.
 export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-// Counts analyses that "spend" a free slot: completed reports + jobs still
-// in-flight. Errored jobs don't count, so a flaky run isn't held against the user.
+// Finished and running analyses count toward the free limit. Failed ones don't.
 export async function countAnalysesForEmail(email: string): Promise<number> {
   const { count, error } = await supabaseAdmin()
     .from("analyses")
@@ -43,8 +38,8 @@ export async function countAnalysesForEmail(email: string): Promise<number> {
   return count ?? 0;
 }
 
-// Inserts a placeholder row and returns its id immediately. The real analysis
-// runs off the request path and is written back via completeAnalysis/failAnalysis.
+// Creates an empty row and returns its id. completeAnalysis or failAnalysis fills
+// it in once the background work is done.
 export async function createPendingAnalysis(input: {
   email: string;
   transcript: string;
@@ -118,7 +113,10 @@ export async function getAnalysisStatus(
     throw new Error(`Failed to load status: ${error.message}`);
   }
   if (!data) return null;
-  return { status: data.status as AnalysisStatus, error: data.error as string | null };
+  return {
+    status: data.status as AnalysisStatus,
+    error: data.error as string | null,
+  };
 }
 
 export interface StoredAnalysis {

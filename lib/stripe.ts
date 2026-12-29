@@ -1,7 +1,7 @@
 import Stripe from "stripe";
 
-// Server-only Stripe client. Lazily built so a missing key fails at request time
-// with a clear message rather than at module load / build time.
+// Created on first use, so a missing key fails with a clear message when a
+// request needs it, not during the build.
 let cached: Stripe | null = null;
 
 export function stripe(): Stripe {

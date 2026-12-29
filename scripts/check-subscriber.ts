@@ -1,8 +1,6 @@
-import { supabaseAdmin } from "../lib/supabase";
-
-// Verification helper for the Stripe → subscribers sync.
-// Usage: node --env-file=.env.local --import tsx scripts/check-subscriber.ts <email>
-// With no email, lists the most recent subscriber rows.
+// Shows the stored plan for an email address, or the 10 newest without one.
+//   npm run check:subscriber -- [email]
+import { supabaseAdmin } from "../lib/supabase/admin";
 
 async function main() {
   const email = process.argv[2];

@@ -1,9 +1,7 @@
 import { createBrowserClient } from "@supabase/ssr";
 
-// Browser-side Supabase client, used only for auth (magic-link sign-in). Uses
-// the public anon/publishable key, which is safe to ship to the browser. All
-// privileged data access stays on the server via the service-role admin client
-// in lib/supabase.ts — never import that one into a client component.
+// For signing in from the browser. It uses the public key, which can't read any
+// table. Data access goes through lib/supabase/admin.ts on the server.
 export function createClient() {
   return createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

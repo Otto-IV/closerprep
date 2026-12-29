@@ -1,13 +1,11 @@
-import { supabaseAdmin } from "./supabase";
+import { supabaseAdmin } from "./supabase/admin";
 import { normalizeEmail } from "./analyses";
 
-// Stripe subscription statuses that grant unlimited access. Everything else
-// (canceled, past_due, unpaid, incomplete...) falls back to the free cap.
+// Any other status (canceled, past_due, unpaid...) gets the free limit.
 const ENTITLED_STATUSES = new Set(["active", "trialing"]);
 
-// True when the email maps to an active/trialing subscription. The /analyze gate
-// calls this for the *authenticated* user's email. Fails closed (returns false)
-// on error: a DB hiccup should not silently hand out unlimited access.
+// Expects the email of a signed-in user. If the lookup fails, the answer is no, so
+// a database problem doesn't hand out unlimited access.
 export async function isEntitled(email: string): Promise<boolean> {
   const { data, error } = await supabaseAdmin()
     .from("subscribers")
@@ -22,8 +20,7 @@ export async function isEntitled(email: string): Promise<boolean> {
   return !!data && ENTITLED_STATUSES.has(data.status as string);
 }
 
-// Upsert from a Stripe webhook. Keyed by normalized email so re-subscribing the
-// same email updates the existing row instead of duplicating it.
+// One row per email, so someone who subscribes again updates their old row.
 export async function upsertSubscriber(sub: {
   email: string;
   stripeCustomerId?: string | null;

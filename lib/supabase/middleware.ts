@@ -1,11 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-// Refreshes the Supabase auth session on every matched request and writes the
-// refreshed token back as cookies, so Server Components (which can't set
-// cookies) see a current session. Keep auth.getUser() immediately after client
-// creation — it's the call that performs the refresh. Do not run privileged
-// logic here; this only keeps the session warm.
+// Refreshes the session and writes the new token back as cookies, because Server
+// Components can't set cookies themselves. auth.getUser() does the refresh.
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 

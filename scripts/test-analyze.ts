@@ -1,11 +1,11 @@
-// Dev harness: run the Call Analysis engine over test-transcripts/ and print
-// a readable breakdown. NOT part of the app. Run:
+// Analyzes the transcripts in test-transcripts/, prints each report and saves it
+// to test-output/.
 //   npm run test:analyze            (all transcripts)
 //   npm run test:analyze -- good    (only files whose name contains "good")
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
-import { analyzeTranscript, MODEL } from "../lib/analyze";
+import { ANALYZE_MODEL, analyzeTranscript } from "../lib/analyze";
 import {
   DIMENSIONS,
   DIMENSION_LABELS,
@@ -45,7 +45,10 @@ function printAnalysis(a: CallAnalysis): void {
 
   console.log("\nPHASES:");
   for (const p of a.phases) {
-    const t = p.startTimestamp || p.endTimestamp ? ` [${p.startTimestamp}–${p.endTimestamp}]` : "";
+    const t =
+      p.startTimestamp || p.endTimestamp
+        ? ` [${p.startTimestamp}–${p.endTimestamp}]`
+        : "";
     console.log(`  • ${p.name}${t}`);
     console.log(`    ${p.summary}`);
     for (const m of p.flaggedMoments) {
@@ -74,7 +77,7 @@ async function main() {
   }
 
   mkdirSync(outDir, { recursive: true });
-  console.log(`Model: ${MODEL}   Transcripts: ${files.length}\n`);
+  console.log(`Model: ${ANALYZE_MODEL}   Transcripts: ${files.length}\n`);
 
   for (const file of files) {
     const transcript = readFileSync(join(transcriptsDir, file), "utf8");
@@ -84,11 +87,11 @@ async function main() {
 
     const started = Date.now();
     try {
-      const { analysis, usage, stopReason } = await analyzeTranscript(transcript);
+      const { analysis, usage } = await analyzeTranscript(transcript);
       const secs = ((Date.now() - started) / 1000).toFixed(1);
       printAnalysis(analysis);
       console.log(
-        `\n[${secs}s | stop=${stopReason} | in=${usage.input_tokens} out=${usage.output_tokens} ` +
+        `\n[${secs}s | in=${usage.input_tokens} out=${usage.output_tokens} ` +
           `cache_read=${usage.cache_read_input_tokens ?? 0} cache_write=${usage.cache_creation_input_tokens ?? 0}]`,
       );
       const outPath = join(outDir, basename(file, ".txt") + ".json");
